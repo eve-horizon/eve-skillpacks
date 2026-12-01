@@ -9,11 +9,12 @@ Add to your `skills.txt`:
 https://github.com/eve-horizon/eve-skillpacks
 ```
 
-This installs all skills in the repo for on-clone installs. For local installs, run:
+Then run `eve skills install` to install every skill in the repo for your local coding agent. Without the Eve CLI, run:
 ```
 skills add https://github.com/eve-horizon/eve-skillpacks -a claude-code -y --all
-# or add to skills.txt and run ./bin/eh skills install in an Eve repo
 ```
+
+These are developer skills. Eve jobs do not get `skills.txt` sources, and this repo keeps its skills outside a `skills/` directory, so it cannot be used as an AgentPack in `x-eve.packs`. To give jobs one of these skills, copy it into a local pack (`packs/<pack>/skills/<name>/`). See [Fast job starts](eve-work/eve-read-eve-docs/references/skills-system.md#fast-job-starts).
 
 ## Packs
 

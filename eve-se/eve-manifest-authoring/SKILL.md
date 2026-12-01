@@ -381,7 +381,7 @@ browser/client-side code. Services can override these in their `environment` sec
 
 - Top-level defaults via `x-eve.defaults` (env, harness, harness_profile, harness_options, hints, git, workspace).
 - Top-level agent policy via `x-eve.agents` (profiles, councils, availability rules).
-- Agent packs via `x-eve.packs` with optional `x-eve.install_agents` defaults. These are the skills a job gets, materialized before hooks with no network: pin remote packs (`eve project sync` writes `.eve/packs.lock.yaml`), vendor them (`eve skills materialize manifest`, commit `.eve/materialized-skills/`), and never run `eve skills install` in `.eve/hooks/on-clone.sh` (it adds over a minute to every job). `skills.txt` is for local developer checkouts only. See "Fast job starts" in `eve-read-eve-docs/references/skills-system.md`.
+- Agent packs via `x-eve.packs` with optional `x-eve.install_agents` defaults. By default these packs are the skills a job gets (each pack keeps them under `skills/`). Pin them (commit `.eve/packs.lock.yaml` from `eve project sync`), vendor remote ones (`eve skills materialize manifest`, commit `.eve/materialized-skills/`), and never install skills in hooks. `skills.txt` is for developers; jobs get only its local entries, and only in `skill_mode: software-engineering`. See "Fast job starts" in `eve-read-eve-docs/references/skills-system.md`.
 - Agent config paths via `x-eve.agents.config_path` and `x-eve.agents.teams_path`.
 - Chat routing config via `x-eve.chat.config_path`.
 - Service extensions under `x-eve` (ingress, role, api specs, worker pools, cli, object_store, networking, permissions, security, egress).
