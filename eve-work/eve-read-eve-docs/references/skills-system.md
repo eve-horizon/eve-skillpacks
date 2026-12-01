@@ -166,9 +166,11 @@ The lockfile `.eve/packs.lock.yaml` pins exact versions. External pack content
 is vendored into `.eve/materialized-skills/<source-id>/<install-name>/` so
 runtime startup stays filesystem-only with no network or `skills` subprocess.
 
-To migrate runtime entries off `skills.txt`, run `eve migrate skills-to-packs`,
-review the output, merge it into `.eve/manifest.yaml`, and keep only repo-local
-developer skills in `skills.txt`. See `references/manifest.md` for the full
+To move skills jobs need into AgentPacks, run `eve migrate skills-to-packs`: it
+prints a starting `x-eve.packs` fragment. Keep only real packs (skills under
+`skills/<name>/SKILL.md`, a 40-character `ref` for remote ones); sources such as
+`eve-horizon/eve-skillpacks` stay in `skills.txt` for developers. Then run
+`eve project sync`, vendor remote packs, and keep `skills.txt`. See `references/manifest.md` for the full
 `x-eve.packs` schema and pack lockfile format.
 
 ### Skill Modes
@@ -247,8 +249,8 @@ the checkout. To keep it that way:
 
 1. **Declare what jobs need as AgentPacks** in `.eve/manifest.yaml`
    (`x-eve.packs`) and commit `.eve/packs.lock.yaml` (`eve project sync`
-   writes it). In the default `skill_mode: runtime`, jobs get exactly these
-   packs. A pack keeps each skill at `skills/<name>/SKILL.md`; the simplest is
+   writes it). In the default `skill_mode: runtime`, a fresh workspace gets
+   exactly these packs (a reused one also keeps skills from earlier runs). A pack keeps each skill at `skills/<name>/SKILL.md`; the simplest is
    a local pack in the repo (`- source: ./packs/my-pack`).
 2. **Vendor remote packs.** Run `eve skills materialize manifest` and commit
    `.eve/materialized-skills/`. Jobs read that copy and never fetch; a remote

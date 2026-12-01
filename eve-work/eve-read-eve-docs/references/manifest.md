@@ -1555,7 +1555,7 @@ Profiles in `eve/x-eve.yaml` are distributed with the pack. Profiles in the mani
 ## AgentPacks (`x-eve.packs` + `x-eve.install_agents`)
 
 AgentPacks import agent/team/chat config and skills from pack repos. Packs are
-resolved by `eve agents sync` and locked in `.eve/packs.lock.yaml`.
+resolved by `eve project sync` and locked in `.eve/packs.lock.yaml`.
 
 ```yaml
 x-eve:
