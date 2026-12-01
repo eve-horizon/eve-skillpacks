@@ -341,7 +341,7 @@ Purpose: provide a compact, public, always-available distillation of Eve Horizon
 | Edit, diff, or watch wiki docs from CLI | `references/llm-wiki.md` | `eve docs patch/diff/watch/sync` flow, near-instant index status |
 | Restrict SSO self-signup by email domain | `references/secrets-auth.md` | `EVE_SIGNUP_ALLOWED_EMAIL_DOMAINS` config, allowlist behavior |
 | Make Eve jobs start fast (packs, vendoring, no skill installs in hooks) | `references/skills-system.md` | "Fast job starts" checklist, pinned and vendored packs, `skills_materialized` event |
-| Materialize skills at job runtime | `references/skills-system.md` | `eve skills materialize` invocation, `.agents/skills/` layout, sparse pack subset |
+| Materialize skills at job runtime | `references/skills-system.md` | `eve skills materialize` invocation, `.agents/skills/` layout, sparse agent packs |
 | Use the agent learning loop / job.attempt.completed | `references/jobs.md`, `references/agents-teams.md` | Event payload, carryover context, `user` memory writes |
 | Adopt the system app pattern (deploy a platform-tier app) | `references/overview.md` | Pattern definition, system app boundaries, cross-link to fullstack-app-design |
 | Configure manifest-driven service tokens | `references/secrets-auth.md`, `references/manifest.md` | Permission scopes, auto-injected `EVE_SERVICE_TOKEN`, read-only defaults |

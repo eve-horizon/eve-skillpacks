@@ -1559,10 +1559,10 @@ resolved by `eve agents sync` and locked in `.eve/packs.lock.yaml`.
 
 ```yaml
 x-eve:
-  install_agents: [claude-code, codex, gemini-cli]  # defaults to [claude-code]
+  install_agents: [claude-code, codex, gemini-cli]  # defaults to [claude-code, codex, gemini-cli, pi]
   packs:
     - source: ./skillpacks/my-pack
-    - source: eve-horizon/eve-skillpacks
+    - source: eve-horizon/eve-software-factory   # remote packs keep skills under skills/<name>/
       ref: 0123456789abcdef0123456789abcdef01234567
     - source: ./skillpacks/claude-only
       install_agents: [claude-code]
@@ -1615,7 +1615,7 @@ resolved_at: "2026-02-09T..."
 project_slug: myproject
 packs:
   - id: pack-id
-    source: eve-horizon/eve-skillpacks
+    source: eve-horizon/eve-software-factory
     ref: 0123456789abcdef0123456789abcdef01234567
     pack_version: 1
 effective:
