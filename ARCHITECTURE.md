@@ -175,8 +175,8 @@ If you have a local clone and want to install only a subset, you can reference p
 
 The installation process:
 1. `skills.txt` references the repo or local pack paths
-2. `eve skills install` (or `./bin/eh skills install`) installs to `.agents/skills/`
-3. Workers execute the installer on clone via `.eve/hooks/on-clone.sh`
+2. `eve skills install` (or `./bin/eh skills install`) installs to `.agents/skills/` for local coding agents
+3. Eve does not run the installer in jobs. Jobs get the project's runtime AgentPacks (`x-eve.packs`), linked into `.agents/skills/` before `.eve/hooks/on-clone.sh` runs, so `skills.txt` sources such as this repo do not reach jobs
 
 ## Creating a New Skill Pack
 
@@ -279,11 +279,11 @@ Project skills shadow global skills with the same name.
 
 When a job runs:
 1. Worker clones the repository
-2. `.eve/hooks/on-clone.sh` runs `./bin/eh skills install`
-3. Skills are installed from `skills.txt` into `.agents/skills/`
+2. Worker or agent-runtime links the runtime skills (by default, the manifest's `x-eve.packs`) into `.agents/skills/` from files in the checkout, before any hook runs
+3. `.eve/hooks/on-clone.sh` runs with skills already in place; it does not install skills
 4. Harness reads skills directly from `.agents/skills/`
 
-No system-level skill configuration is needed. All skills come from the repository.
+`skills.txt` is for developer installs. A project that wants one of these skills in its jobs copies it into a local pack (`packs/<pack>/skills/<name>/`). No system-level skill configuration is needed. All skills come from the repository.
 
 ## Design Decisions
 

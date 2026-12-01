@@ -116,7 +116,7 @@ When the manifest declares `x-eve.packs` and no source argument is given,
 `.eve/packs.lock.yaml` entry and installs from that resolved checkout. Remote
 packs therefore install at the exact pinned commit, not at the source's current
 default branch. Keep remote refs as 40-character commit SHAs and refresh the
-lock with `eve agents sync` before installing after a ref change.
+lock with `eve project sync` before installing after a ref change.
 
 Pack discovery excludes every directory under `private-skills/` by default.
 Private skills are eligible only when the source itself explicitly targets a
@@ -132,15 +132,21 @@ materialization that runs without `skills add` subprocesses:
 x-eve:
   install_agents: [claude-code, codex, gemini-cli, pi]   # default for all four
   packs:
-    - source: ./skillpacks/my-pack
-    - source: eve-horizon/eve-skillpacks
+    - source: ./packs/my-pack          # skills at packs/my-pack/skills/<name>/SKILL.md
+    - source: eve-horizon/eve-software-factory
       ref: 0123456789abcdef0123456789abcdef01234567       # pinned 40-char SHA
 ```
+
+A pack's skills are found only under its `skills/` directory
+(`skills/<name>/SKILL.md`). A pack entry has no field for picking a subset of
+its skills. Write GitHub sources as `org/repo` or a full `https://` URL;
+`github.com/org/repo` resolves to the wrong address. eve-skillpacks itself
+keeps skills at `<group>/<skill>/SKILL.md`, so it gives no skills as a pack.
 
 ```bash
 eve packs status                          # Show current pack state
 eve packs resolve --dry-run               # Preview resolution
-eve agents sync                           # Resolve and write packs.lock.yaml
+eve project sync                          # Resolve and write packs.lock.yaml
 eve skills materialize manifest           # Fast-path materialize runtime skills
 eve skills materialize manifest --skill-mode software-engineering
 eve skills materialize manifest --runtime # Runtime-only: vendored, no fetch
@@ -160,9 +166,11 @@ The lockfile `.eve/packs.lock.yaml` pins exact versions. External pack content
 is vendored into `.eve/materialized-skills/<source-id>/<install-name>/` so
 runtime startup stays filesystem-only with no network or `skills` subprocess.
 
-To migrate runtime entries off `skills.txt`, run `eve migrate skills-to-packs`,
-review the output, merge it into `.eve/manifest.yaml`, and keep only repo-local
-developer skills in `skills.txt`. See `references/manifest.md` for the full
+To move skills jobs need into AgentPacks, run `eve migrate skills-to-packs`: it
+prints a starting `x-eve.packs` fragment. Keep only real packs (skills under
+`skills/<name>/SKILL.md`, a 40-character `ref` for remote ones); sources such as
+`eve-horizon/eve-skillpacks` stay in `skills.txt` for developers. Then run
+`eve project sync`, vendor remote packs, and keep `skills.txt`. See `references/manifest.md` for the full
 `x-eve.packs` schema and pack lockfile format.
 
 ### Skill Modes
@@ -177,19 +185,22 @@ x-eve:
       pack_set: runtime
     software-engineering:
       pack_set: runtime
-      include_skills_txt: true        # add dev skills.txt to the materializer
+      include_skills_txt: true        # add LOCAL skills.txt entries
       extra_packs:
         - source: ./private-eve-dev-skills/eve-dev
 ```
 
 A job (or `effectiveInvocation.data.skill_mode`) selects a mode. Default for
-both agent-runtime and worker is `runtime`. `software-engineering` is explicit
-opt-in for repo-focused jobs that need dev skills alongside runtime skills.
+both agent-runtime and worker is `runtime`, which materializes exactly
+`x-eve.packs` unless `x-eve.skill_modes` redefines it. `software-engineering`
+is explicit opt-in for repo-focused jobs that need local `skills.txt` dev
+skills alongside runtime skills. Remote `skills.txt` entries never reach jobs.
 
 ### Multiple Sparse Agent Packs
 
-`eve project sync` (and `eve agents sync`) supports multiple sparse agent
-packs, each contributing only a subset of files. The pack resolver auto-detects
+`eve project sync` (and its deprecated alias `eve agents sync`) supports
+multiple sparse agent packs, each contributing only a subset of files. The pack
+resolver auto-detects
 "simple pack" layouts -- packs that ship `agents.yaml`, `teams.yaml`, or
 `chat.yaml` at the pack root without an `eve/pack.yaml` descriptor -- so two or
 more sparse packs can coexist in `x-eve.packs` and merge cleanly into the
@@ -217,17 +228,51 @@ Per-job flow:
 
 1. Workspace is cloned (or reused).
 2. Runtime resolves the selected `skill_mode` (default `runtime`).
-3. Manifest packs are materialized into `.agents/skills/<install-name>/` --
-   local sources via symlink, vendored externals from
-   `.eve/materialized-skills/`.
+3. The mode's packs are linked into `.agents/skills/<install-name>/` --
+   local sources from the checkout, remote packs from their vendored copy in
+   `.eve/materialized-skills/`. Nothing is fetched.
 4. Claude-family harnesses get `.claude/skills` -> `../.agents/skills`. Pi
    gets `.pi/skills`. Codex reads from `.agents/skills/` directly.
 5. `.eve/hooks/on-clone.sh`, `on-acquire.sh`, etc. run.
 6. Harness launches with skills already in place.
 
 Worker software-engineering jobs may explicitly request
-`skill_mode: software-engineering` to also pick up `skills.txt` dev skills via
-the same fast-path materializer.
+`skill_mode: software-engineering` to also pick up LOCAL `skills.txt` entries
+via the same fast-path materializer. Remote `skills.txt` entries never reach
+jobs.
+
+### Fast job starts
+
+Skills should cost a job almost nothing. Before any hook runs, Eve links (or
+copies) the job's runtime skills into `.agents/skills/` from files already in
+the checkout. To keep it that way:
+
+1. **Declare what jobs need as AgentPacks** in `.eve/manifest.yaml`
+   (`x-eve.packs`) and commit `.eve/packs.lock.yaml` (`eve project sync`
+   writes it). In the default `skill_mode: runtime`, a fresh workspace gets
+   exactly these packs (a reused one also keeps skills from earlier runs). A pack keeps each skill at `skills/<name>/SKILL.md`; the simplest is
+   a local pack in the repo (`- source: ./packs/my-pack`).
+2. **Vendor remote packs.** Run `eve skills materialize manifest` and commit
+   `.eve/materialized-skills/`. Jobs read that copy and never fetch; a remote
+   pack that is not vendored fails the job with a message saying to vendor
+   it. Re-run after changing a pack's `ref`.
+3. **Never install skills in `.eve/hooks/on-clone.sh` or in a job.**
+   `eve skills install` is the developer command: it re-resolves every
+   source, fetches remote ones and installs each through the `skills` CLI. In
+   a sandboxed runner that adds 15 seconds or more to every job before the agent
+   starts.
+4. **Keep `skills.txt` for developers.** Remote `skills.txt` sources (such as
+   `eve-horizon/eve-skillpacks`) never reach jobs; local ones reach jobs only
+   in `skill_mode: software-engineering`. eve-skillpacks keeps its skills
+   outside a `skills/` directory, so it cannot be used as a pack: to give jobs
+   one of its skills, copy it into a local pack
+   (`packs/<pack>/skills/<name>/`).
+5. **Tell agents.** If `AGENTS.md` says "run `eve skills install` first", add
+   "in an Eve job (`EVE_JOB_ID` is set) skip it: the job's skills are already
+   in `.agents/skills/`, and `skills.txt` skills are not there".
+
+Each job logs a `skills_materialized` event (shown by `eve job follow`) with
+how many runtime skills it got and how long that took.
 
 Install targets (`.agents/skills/`, `.claude/skills/`, `.pi/skills/`) are
 always gitignored. Tracked sources live under repo-local pack paths (listed in
@@ -289,8 +334,10 @@ EOF
 
 **3. Register and install:**
 
-For skills.txt, add `./skillpacks/my-pack/*`. For AgentPacks, add under
-`x-eve.packs` and run `eve agents sync`.
+For skills.txt, add `./skillpacks/my-pack/*`. For AgentPacks, the skill must
+sit under the pack's `skills/` directory (`packs/my-pack/skills/my-skill/`);
+add `- source: ./packs/my-pack` under `x-eve.packs`, run `eve project sync`,
+and commit `.eve/packs.lock.yaml`.
 
 **4. Commit:** Track pack sources and manifest. Never commit install targets.
 
