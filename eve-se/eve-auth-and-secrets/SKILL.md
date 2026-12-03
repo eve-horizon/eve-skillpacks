@@ -350,7 +350,7 @@ Rotate the JWT signing key:
 
 Add Eve SSO login to any Eve-deployed app using two shared packages: `@eve-horizon/auth` (backend) and `@eve-horizon/auth-react` (frontend). The platform auto-injects `EVE_SSO_URL`, `EVE_ORG_ID`, `EVE_PROJECT_ID`, and `EVE_API_URL` into deployed services.
 
-**Under a `strict` instance profile**, `/session` serves an app only from its own project's `https` hosts (default env hosts, ingress aliases, verified custom domains, `x-eve.auth.allowed_redirect_origins`), only for people its access policy admits, and returns a one-hour **app audience token** (`aud: eve-app:<project>[:<env>]`, no `orgs` claim) instead of the platform token. The current SDK handles this (orgs from `/auth/app-access`, `X-Eve-Audience` header); upgrade `@eve-horizon/auth` before the instance moves to `strict`. Without the SDK, send `eveAudienceHeaders(token)` on `/auth/me`, `/auth/app-access`, `/auth/app-invites` and `/auth/token/verify`. See `references/auth-sdk.md` in `eve-read-eve-docs`.
+**Under every instance profile**, `/session` serves an app only from its own project's `https` hosts (default env hosts, ingress aliases, verified custom domains, `x-eve.auth.allowed_redirect_origins`), only for people its access policy admits, and returns a one-hour **app audience token** (`aud: eve-app:<project>[:<env>]`, no `orgs` claim). Only the Eve dashboard gets a platform token. The current SDK handles this (orgs from `/auth/app-access`, `X-Eve-Audience` header); apps on an older `@eve-horizon/auth` must upgrade. Without the SDK, send `eveAudienceHeaders(token)` on `/auth/me`, `/auth/app-access`, `/auth/app-invites` and `/auth/token/verify`. See `references/auth-sdk.md` in `eve-read-eve-docs`.
 
 ### Magic-Link Login Opt-In (Passwordless Apps)
 

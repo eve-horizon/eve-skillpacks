@@ -176,9 +176,24 @@ Notes:
 - Each domain gets its own K8s Ingress with cert-manager TLS via HTTP-01 challenge.
 - `eve domain verify` performs real DNS resolution server-side — it checks A/CNAME records against platform ingress and transitions status from `pending_dns` to `dns_verified` if DNS is correct. After verification, redeploy to activate.
 - Platform subdomains (e.g., `foo.eve.example.com`) are rejected — use `ingress.alias` instead.
+- Platform hosts (API, SSO, the Eve dashboard host, auth, registry, platform ingress) and their subdomains are reserved, as are the aliases `dashboard`, `auth`, `ingress` and the other platform names (`references/manifest.md`): refused at register and sync, never served at deploy.
 - Max 10 custom domains per project (configurable via `EVE_MAX_CUSTOM_DOMAINS_PER_PROJECT`).
 - Hostname is globally unique — first project to claim wins.
 - **Env-scoped, first-bind-wins**: within a project, a hostname is owned by the first env to deploy with it. Other envs that reference the same hostname log `owned by environment "<A>"` and skip rendering the ingress. Use `eve domain transfer <host> --to <env>` + redeploys to move ownership, or `eve domain unbind <host>` to clear and let the next deploy claim it. `eve domain list` shows `HOSTNAME | SERVICE | ENV | STATUS | VERIFIED` so you can see who owns what.
+
+## Project App Users
+
+App users are people signed up to one environment of an app by email link, outside any org (`x-eve.auth.app_users`; see `references/auth-sdk.md`). Each environment keeps its own, so `--env` is always required.
+
+```bash
+eve project app-users list --env <env>                  # List (default action): ID, email, signed up, last sign-in
+  [--email <email>] [--limit <n>] [--offset <n>]        # Filter by address; page size default 50, max 200
+  [--project <id>] [--json]
+eve project app-users show <app_user_id> --env <env>    # One app user
+eve project app-users remove <app_user_id> --env <env>  # Remove: their sessions and unused links end now
+```
+
+Needs `app_users:read` (list, show) or `app_users:write` (remove): an owner or admin of the project or its org, or the environment's own service token. `--project` defaults to the profile's project.
 
 ## Ingest (Document Ingestion)
 

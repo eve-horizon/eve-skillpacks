@@ -38,7 +38,7 @@ eve system security profile clear --project proj_xxx       # inherit again
 eve system security profile strict --new-projects          # default for new projects
 ```
 
-Each rule follows the profile of the side it governs: a project's own resources follow the project, org-wide data (org files, docs, cloud-fs) follows the org, and SSO identity rules follow the instance.
+Each rule follows the profile of the side it governs: a project's own resources follow the project, org-wide data (org files, docs, cloud-fs) follows the org, and SSO identity rules follow the instance. The SSO `/session` rules (`sso.session_origin`, `sso.app_access`, `sso.audience_token`) hold under every profile; see section 9.
 
 Do not confuse the profile with `eve project sync --strict` or `eve manifest validate --strict`: those flags only fail on missing secrets.
 
@@ -250,9 +250,17 @@ eve access bind --org <org_id> --project <project_id> --user <user_id> --role op
 
 Eve has no deploy approval gate. Under `strict` (rule set 4) manifest sync refuses (400) an `environments.<env>.approval` that asks for one (any value other than `none` in any case, or blank): "Environment approval gates are not enforced by Eve. Remove `approval` from environments.<env>." Under `audit` it syncs with that text as a warning. Remove the key.
 
-### 9. Apps that sign in through Eve SSO (instance profile)
+### 9. Apps that sign in through Eve SSO (every profile)
 
-Under a `strict` instance, the SSO serves `/session` to an app only from one of its own project's `https` hosts (env default hosts, ingress aliases, verified custom domains, `x-eve.auth.allowed_redirect_origins`), only for a person the app's access policy admits, and returns an app audience token: `aud` `eve-app:<project>[:<env>]`, no `orgs` claim, one-hour lifetime. Upgrade `@eve-horizon/auth` before the instance moves to `strict`. See `references/auth-sdk.md`.
+These rules hold under every instance profile, `legacy`, `audit` and `strict` alike. The profile only changes what is recorded: under `audit` (and `strict`) each refusal is also a finding.
+
+| Rule | What holds |
+|---|---|
+| `sso.session_origin` | `/session` and `/logout` serve only the Eve dashboard (no `project_id`), the SSO itself for `/logout`, and an `https` host of the named project with `x-eve.auth` (env default hosts, ingress aliases, verified custom domains, `x-eve.auth.allowed_redirect_origins`). Any other origin, or none, gets 403 |
+| `sso.app_access` | An app gets a token only for a person its app-access policy admits; anyone else gets 403 |
+| `sso.audience_token` | An app gets a one-hour app audience token (`aud` `eve-app:<project>[:<env>]`, no `orgs` claim), never the platform token. Only the Eve dashboard gets a platform token |
+
+Apps need an `@eve-horizon/auth` that reads app audience tokens. See `references/auth-sdk.md`.
 
 ## Refusals and Fixes
 
@@ -274,3 +282,6 @@ Under a `strict` instance, the SSO serves `/session` to an app only from one of 
 | Job lacks a secret it used to get | `secrets.unbound_job` | Declare it in agent `access.secrets` or step `secrets:` |
 | 403 starting a job bound to secrets | `secrets.use` | Grant `secrets:use` (custom role or binding) |
 | 403 on `eve secrets export` | `secrets.value_read` | Values are write-only; rotate and set the value where it is needed |
+| App's SSO `/session` call gets 403 "Origin not allowed" (any profile) | `sso.session_origin` | Serve the app from one of its project's own `https` hosts, send `project_id`, or add the origin to `x-eve.auth.allowed_redirect_origins` |
+| App's SSO `/session` call gets 403 for one person (any profile) | `sso.app_access` | Admit the person's org in `x-eve.auth.org_access`, or invite them into an admitted org |
+| App finds no identity in the SSO token (any profile) | `sso.audience_token` | Upgrade `@eve-horizon/auth`; without the SDK send `X-Eve-Audience` (`eveAudienceHeaders(token)`) |

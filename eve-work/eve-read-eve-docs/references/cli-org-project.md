@@ -39,7 +39,7 @@ directly when skill installation must be a hard gate.
 
 ```bash
 eve org list [--include-deleted] [--name <filter>]
-eve org ensure "my-org" --slug myorg                    # Create or return existing
+eve org ensure "my-org" --slug myorg                    # Create or return existing (system admins only)
 eve org get <org_id>                                    # Show org details
 eve org update <org_id>                                 # Modify org
   [--name "New Name"] [--deleted true/false]
@@ -90,6 +90,11 @@ eve project spend <project_id>                          # View project spend
 eve project members --project proj_xxx
 eve project members add user@example.com --role admin --project proj_xxx
 eve project members remove user_abc --project proj_xxx
+
+# App users (people with no org, per environment; see references/cli.md)
+eve project app-users list --env <env> [--email <email>] [--limit <n>] [--offset <n>]
+eve project app-users show <app_user_id> --env <env>
+eve project app-users remove <app_user_id> --env <env>
 
 # Bootstrap (create project + environments in one call)
 eve project bootstrap --name my-app --repo-url https://github.com/org/repo \
