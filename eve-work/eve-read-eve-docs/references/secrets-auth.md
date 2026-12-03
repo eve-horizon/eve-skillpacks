@@ -805,7 +805,7 @@ All Eve-rendered magic-link and invite emails go out with a wrapped URL (`https:
 - `HEAD/GET /m/:wrap` is fully idempotent — every scanner prefetch increments `get_count` for telemetry; only `POST /m/:wrap` (the button submit) atomically consumes the wrap and 302's to GoTrue's verify endpoint.
 - Wrap tokens are validated against the `mlw_<26 base32>` typeid regex before any DB lookup. The interstitial honours the project-aware redirect allowlist and sets `Cache-Control: no-store` + `Referrer-Policy: no-referrer`.
 - A consumed wrap emits `auth.action_link.wrap_redeemed` on the event spine with `{ org_id, email_hash, kind, get_count, latency_ms }` for monitoring scanner activity.
-- SSO pages cannot be framed (`frame-ancestors 'none'`, `X-Frame-Options: DENY` on every response). The confirm button works only once the page has been visible and in front for a moment, and is held again while the page is not in front. Without script it works at once.
+- SSO pages cannot be framed (`frame-ancestors 'none'`, `X-Frame-Options: DENY` on every response). The confirm button works only once the page has been visible and in front for a moment, and is held again while the page is not in front, so a click that brings the window forward does not press it (the next click does). Without script it works at once.
 
 App developers do not need to change anything; this is platform-side.
 
