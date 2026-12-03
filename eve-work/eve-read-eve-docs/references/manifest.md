@@ -324,6 +324,41 @@ auto-included too.
 Inspect the resolved list (manifest ∪ own custom domains ∪ cross-org domains)
 with `eve project auth-context <project_id>`.
 
+#### `x-eve.auth.app_users`
+
+App users are customers who sign up on the app's own site by email link, use
+one environment of the app, and belong to no org. They are not Eve users and
+never hold an Eve token. Turn them on per project:
+
+```yaml
+x-eve:
+  auth:
+    app_users:
+      enabled: true
+      callback_path: /auth/eve/callback   # required when enabled
+      max: 5000                           # optional ceiling per environment
+      link_ttl_minutes: 60
+      session_days: 30
+services:
+  api:
+    x-eve:
+      permissions: [app_users:write]      # the service that mints links and handles sessions
+```
+
+| Field | Default | Rules |
+|---|---|---|
+| `enabled` | `false` | While off, every app-user route answers 404 |
+| `callback_path` | none | Required when enabled. A plain absolute path (at most 512 characters, no `//` prefix, no query). It is a path on the environment's own hosts: the app names the origin when it mints a link, and that origin must be one of the environment's default hosts, aliases or verified custom domains. Eve form-POSTs the one-time code there |
+| `max` | none | Ceiling on app users per environment (1 to 1,000,000), checked when a new address confirms |
+| `link_ttl_minutes` | `60` | How long a sign-in link lasts, 5 to 1440 |
+| `session_days` | `30` | Session lifetime, 1 to 90, sliding with each use |
+
+`app_users` is absent from the project's auth config unless the manifest sets
+it. It is independent of `org_access`: one app can admit org members through
+the SSO and app users through their own path. Each environment keeps its own
+app users; preview and production share none. See `references/auth-sdk.md`
+for `eveAppSessions()` and the sign-in flow.
+
 See `references/secrets-auth.md` for SSO endpoints, app context resolution,
 and the `eve org invite` / `POST /auth/app-invites` flows that consume these
 fields. `references/integrations.md` covers the per-org OAuth configs that
@@ -462,7 +497,7 @@ Notes:
 - `spec_url` can be relative (resolved against service URL) or absolute.
 - `spec_path` is supported only for local `file://` repos.
 - **Declare ingress on every service with ports.** A service is public only with `x-eve.ingress.public: true`; an `x-eve.ingress` block without it is private. A service with ports and **no** `x-eve.ingress` block is public under the `legacy` and `audit` profiles (`audit` records a `ports.implicit_public` finding) and private under `strict`: no Ingress, default host, alias or domain, and the ingress controller cannot reach it. Write `public: true` on every routed service and `public: false` on every internal one so the profile does not matter. When a service stops being public, its next deploy removes the Ingress Eve made for it.
-- `ingress.alias` creates a vanity hostname: `{alias}.{domain}` instead of the default `{service}.{orgSlug}-{projectSlug}-{env}.{domain}`. Useful for user-facing apps that need a clean URL.
+- `ingress.alias` creates a vanity hostname: `{alias}.{domain}` instead of the default `{service}.{orgSlug}-{projectSlug}-{env}.{domain}`. Useful for user-facing apps that need a clean URL. Platform names are reserved and never served: `api`, `eve`, `www`, `status`, `admin`, `health`, `sso`, `registry`, `dashboard`, `auth`, `ingress` (see Custom Domains below).
 - `ingress.domains` brings your own domain names (e.g., `["limelee.com", "www.limelee.com"]`). Declare it either on the base service or in `environments.<env>.overrides.services.<svc>.x-eve.ingress.domains`. `eve project sync` registers both forms; a hostname declared in exactly one env override is bound to that env during sync. Each domain gets a separate K8s Ingress with per-domain TLS via cert-manager HTTP-01. Max 10 per service. Domains under the platform domain are rejected — use `alias` instead. All three ingress types (primary, alias, custom domain) coexist and route to the same backend.
 - `ingress.timeout` sets nginx-ingress request/response timeout for the service's primary, alias, and custom-domain ingresses. Use lowercase durations such as `30s`, `5m`, or `30m`. Default: `EVE_DEFAULT_INGRESS_TIMEOUT=300s`; range: `1s`-`30m`. Use Eve jobs for longer batch work.
 - `ingress.max_body_size` sets nginx-ingress request body size for the same ingress set. Use lowercase sizes such as `512k`, `10m`, or `1g`. Default: `EVE_DEFAULT_INGRESS_MAX_BODY_SIZE=10m`; range: `1k`-`1g`. Use signed uploads/object storage for larger payloads.
@@ -708,8 +743,13 @@ services:
 | `threads:write` | Create or reply to threads |
 | `envdb:write` | Write to managed databases via API |
 | `notifications:send` | Send Slack channel notifications via `eve notifications send` (see `references/integrations.md`) |
+| `app_users:write` | Mint app-user sign-in links and handle their sessions (`eveAppSessions()`, see `x-eve.auth.app_users`) |
+| `app_users:read` | List and show the environment's app users |
 
 Declared permissions are **merged** with defaults — you only need to list the additional write scopes your service needs.
+
+`app_users:read` and `app_users:write` act only on the service's own
+environment and never go into a job token, whatever a job or agent declares.
 
 ### API Spec Schema
 
@@ -1706,6 +1746,8 @@ environments:
 **DNS**: Apex domains (`myapp.com`) require an A record pointing to the platform ingress IP. Subdomains (`www.myapp.com`) can use a CNAME to the platform ingress hostname.
 
 **TLS**: Custom domains use `cert-manager.io/cluster-issuer` (HTTP-01 challenge), NOT the platform wildcard cert (`EVE_DEFAULT_TLS_SECRET`). The ClusterIssuer must support HTTP-01 challenges.
+
+**Reserved platform names**: the platform's own hosts (API, SSO, the Eve dashboard host, auth, registry, platform ingress, and any `EVE_RESERVED_DOMAINS`), with their subdomains, cannot be custom domains. The aliases `api`, `eve`, `www`, `status`, `admin`, `health`, `sso`, `registry`, `dashboard`, `auth` and `ingress` are reserved too. Manifest sync refuses both (and `eve domain register` refuses reserved domains), and deploy never serves them, even under a claim recorded earlier.
 
 ## Public TCP Ingress
 

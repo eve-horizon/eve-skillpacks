@@ -4,6 +4,7 @@
 - You need to manage secret scope, interpolation, and environment overrides.
 - You need to configure auth, identities, roles, or policy behavior.
 - You need to onboard service principals or troubleshoot permission failures.
+- You need to choose between org members (SSO) and app users (no org) for an app's customers.
 
 ## Load Next
 - `references/cli.md` for secret and auth command workflows.
@@ -536,6 +537,21 @@ creation). Job, service, and service-principal tokens use their explicit
 permission lists and may address these resources only within their minted
 job, project, or org scope.
 
+- **Creating an org is for system admins only.** `orgs:create` is not in the
+  member baseline, the org create and ensure routes (`eve org ensure`) check
+  for a system admin whatever a token carries, and custom roles and
+  service-principal scopes cannot carry `orgs:create` unless a system admin
+  grants it.
+- **`app_users:read` / `app_users:write`** manage an app's app users (people
+  with no org; see [App Users (No Org)](#app-users-no-org)). They come with
+  the owner and admin roles and with a deployed service whose manifest lists
+  them in `x-eve.permissions`, and never go into a job token.
+- **Every API controller route declares how its caller is checked:**
+  `@Public`, a `@RequirePermission` rule, or `@ChecksOwnCaller` (the route
+  checks its caller in its own code, such as self-or-admin routes and token
+  minting). A build-time test fails for a route with none, so no route is
+  open by omission.
+
 ### Operator Rights
 
 | Right | Lets the holder | Comes from |
@@ -770,6 +786,17 @@ SSO fetches `GET /auth/app-context?project_id=<project_id>` to render the projec
 
 Magic-link emails use the same `x-eve.branding` values as invite emails. `self_signup: false` returns generic success for unknown emails but does not call GoTrue and does not send email.
 
+### App Users (No Org)
+
+For customers who sign up on the app's own site and belong to no org, use
+app users instead of org membership. An app user exists in one environment of
+one project, is not an Eve user, never holds an Eve token, and never appears in
+memberships, invites or bindings. The app sends its own sign-in email with a
+link Eve mints; Eve's confirmation page hands the app a one-time code, and the
+app keeps an opaque session in its own cookie. Turn it on with
+`x-eve.auth.app_users` (`references/manifest.md`); the flow, limits and SDK
+(`eveAppSessions()`) are in `references/auth-sdk.md`.
+
 ### Magic-Link Confirmation Interstitial
 
 All Eve-rendered magic-link and invite emails go out with a wrapped URL (`https://sso/m/mlw_<26 base32>`) instead of the raw GoTrue verify URL. The OTP is only revealed when a human clicks "Sign in" / "Accept invite" on the SSO-rendered interstitial, so corporate scanners (Defender SafeLinks, Mimecast, Proofpoint, Barracuda, Cisco IronPort) that GET every URL in incoming mail no longer burn the single-use token.
@@ -778,6 +805,7 @@ All Eve-rendered magic-link and invite emails go out with a wrapped URL (`https:
 - `HEAD/GET /m/:wrap` is fully idempotent — every scanner prefetch increments `get_count` for telemetry; only `POST /m/:wrap` (the button submit) atomically consumes the wrap and 302's to GoTrue's verify endpoint.
 - Wrap tokens are validated against the `mlw_<26 base32>` typeid regex before any DB lookup. The interstitial honours the project-aware redirect allowlist and sets `Cache-Control: no-store` + `Referrer-Policy: no-referrer`.
 - A consumed wrap emits `auth.action_link.wrap_redeemed` on the event spine with `{ org_id, email_hash, kind, get_count, latency_ms }` for monitoring scanner activity.
+- SSO pages cannot be framed (`frame-ancestors 'none'`, `X-Frame-Options: DENY` on every response). The confirm button works only once the page has been visible and in front for a moment, and is held again while the page is not in front. Without script it works at once.
 
 App developers do not need to change anything; this is platform-side.
 
@@ -823,7 +851,7 @@ To revoke access for a rule: remove it from the manifest (stops new signups unde
 
 ### Post-Auth Redirect Allowlist (Custom Domains)
 
-By default the SSO broker only accepts `redirect_to` and CORS origins under the
+By default the SSO broker only accepts `redirect_to` targets under the
 cluster domain (`EVE_DEFAULT_DOMAIN`, e.g. `eve.example.com`). Apps deployed on
 their own domain need their origin opted into the allowlist or the SSO drops
 the redirect and lands users on the SSO root.
@@ -840,9 +868,13 @@ The resolved allowlist is the union of three sources, returned by
    any project in `allowed_orgs` (one hop).
 
 The SSO broker uses this list for redirect validation in `/callback`, `/login`,
-and `/`, and for CORS on `/session` and `/logout`. Custom-domain apps using
-`@eve-horizon/auth-react` automatically send `project_id` to `/session` and
-`/logout` so CORS can resolve the project-scoped allowlist.
+and `/`. `/session` and `/logout` are stricter, under every security profile:
+they serve only the Eve dashboard and an `https` host of the named project
+(its default environment hosts, ingress aliases, verified custom domains and
+manifest `allowed_redirect_origins`; other orgs' domains never count), and an
+app gets only an app audience token (see `references/auth-sdk.md` and
+`references/security-profiles.md`). `@eve-horizon/auth-react` sends
+`project_id` to `/session` and `/logout` automatically.
 
 Inspect the resolved list:
 
@@ -946,7 +978,7 @@ The backend middleware reads these automatically. The frontend provider discover
 
 1. `EveAuthProvider` checks `sessionStorage` for a cached token.
 2. If none, probes the SSO broker `/session` endpoint (root-domain cookie).
-3. If an SSO session exists, gets a fresh RS256 token and caches it.
+3. If an SSO session exists, gets a fresh app audience token (one hour; see `references/auth-sdk.md`) and caches it.
 4. If no SSO session, shows the login form (SSO redirect or token paste).
 5. All API requests include `Authorization: Bearer <token>`.
 

@@ -58,6 +58,8 @@
     "docs/plans/magic-link-confirmation-interstitial-plan.md": "eve-work/eve-read-eve-docs/references/secrets-auth.md",
     "docs/plans/magic-link-email-silent-drop-plan.md": "eve-work/eve-read-eve-docs/references/observability.md",
     "docs/plans/job-token-path-and-mount-scope-plan.md": "eve-work/eve-read-eve-docs/references/jobs.md",
+    "packages/auth/src/app-sessions.ts": "eve-work/eve-read-eve-docs/references/auth-sdk.md",
+    "docs/plans/app-users-plan.md": "eve-work/eve-read-eve-docs/references/auth-sdk.md",
     "docs/system/security-profiles.md + docs/system/egress-policies.md + docs/system/runner-pods.md": "eve-work/eve-read-eve-docs/references/security-profiles.md",
     "docs/system/db.md": "eve-work/eve-read-eve-docs/references/database-ops.md",
     "docs/system/agent-runtime.md + packages/shared/src/invoke/job-cancellation.ts + packages/shared/src/invoke/workspace-cleanup.ts + packages/db/src/queries/jobs/crud.ts + packages/db/src/queries/jobs/review.ts": "eve-work/eve-read-eve-docs/references/jobs.md"
@@ -118,6 +120,7 @@
     "docs/plans/magic-link-confirmation-interstitial-plan.md": ["eve-se/eve-auth-and-secrets", "eve-se/eve-troubleshooting"],
     "docs/plans/magic-link-email-silent-drop-plan.md": ["eve-se/eve-auth-and-secrets", "eve-se/eve-troubleshooting"],
     "docs/plans/job-token-path-and-mount-scope-plan.md": ["eve-se/eve-pipelines-workflows", "eve-work/eve-job-debugging", "eve-se/eve-manifest-authoring"],
+    "docs/plans/app-users-plan.md": ["eve-se/eve-auth-and-secrets", "eve-design/eve-fullstack-app-design", "eve-se/eve-manifest-authoring"],
     "apps/api/src/webhooks/ses-feedback.controller.ts": ["eve-se/eve-troubleshooting"],
     "apps/api/src/mailer/mailer.service.ts": ["eve-se/eve-auth-and-secrets", "eve-se/eve-troubleshooting"],
     "packages/db/migrations/00093_project_branding.sql": ["eve-se/eve-auth-and-secrets"],
@@ -206,6 +209,7 @@
     "packages/shared/src/invoke/job-cancellation.ts",
     "packages/shared/src/invoke/workspace-cleanup.ts",
     "packages/db/src/queries/jobs/crud.ts",
-    "packages/db/src/queries/jobs/review.ts"
+    "packages/db/src/queries/jobs/review.ts",
+    "packages/auth/src/app-sessions.ts"
   ]
 }
